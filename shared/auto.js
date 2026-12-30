@@ -11,6 +11,7 @@ export const STYLE_DEFAULT = {
   subs: { ...SUB_DEFAULT },
   title: { ...TEXT_DEFAULT, size: 96, weight: 900, y: 0.2, bg: '#ffffff', color: '#111111', shadow: 0, animIn: 'pop', animOut: 'fade' },
   titleDur: 3,
+  cta: { text: '', dur: 2, look: { ...TEXT_DEFAULT, font: 'Inter', weight: 900, size: 76, upper: true, y: 0.6, shadow: 0.35, animIn: 'none' } },
   logo: { file: '', x: 0.36, y: -0.43, scale: 0.18 },
   music: { file: '', vol: 0.12 },
   outro: { text: '', dur: 2, bg: '#111111', color: '#ffffff' },
@@ -82,7 +83,7 @@ export function removeSilence(p, { transcripts = {}, silences = {}, cuts }) {
  * Aplica un estilo completo. `assets` = { logo, music } como medios ya importados en el proyecto.
  * Lo que ya hubiera generado un montaje anterior (auto: true) se sustituye; lo hecho a mano se respeta.
  */
-export function autoEdit(p, style, { transcripts = {}, silences = {}, title = '', assets = {}, only = null } = {}) {
+export function autoEdit(p, style, { transcripts = {}, silences = {}, title = '', title2 = '', cta, assets = {}, only = null } = {}) {
   const st = fullStyle(style);
   const does = (k) => !only || only.includes(k);
   p.client = st.id || p.client;
@@ -127,7 +128,14 @@ export function autoEdit(p, style, { transcripts = {}, silences = {}, title = ''
     if (st.subsOn) buildSubs(p, timelineWords(p, transcripts));
   }
   if (does('extras')) {
-    if (title) p.texts.push(anchor(p, { ...st.title, id: uid(), auto: true, start: 0, dur: Math.min(st.titleDur, mainDur(p)), text: title }));
+    if (title) p.texts.push(anchor(p, { ...st.title, id: uid(), auto: true, start: 0, dur: Math.min(st.titleDur, mainDur(p)), text: title, text2: title2 }));
+    const call = cta ?? st.cta.text;
+    if (call) { // la llamada final ocupa el sitio de los subtítulos
+      const e = mainDur(p), s = Math.max(0, e - st.cta.dur);
+      p.subs = p.subs.filter((x) => x.start < s - 0.05);
+      for (const x of p.subs) x.dur = Math.min(x.dur, s - x.start);
+      p.texts.push(anchor(p, { ...TEXT_DEFAULT, ...st.cta.look, id: uid(), auto: true, start: s, dur: e - s, text: call }));
+    }
     if (st.outro.text) {
       const t = mainDur(p);
       p.overlays.push({ ...newClip({ id: '' }, { dur: st.outro.dur }), id: uid(), auto: true, solid: st.outro.bg, start: t, fadeIn: 0.15 });

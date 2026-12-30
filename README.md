@@ -13,7 +13,7 @@ La primera vez necesita internet y tarda unos minutos, porque descarga las pieza
 ## Qué hace
 
 - **Edición**: cortar, recortar, ordenar, duplicar, velocidad, volumen, tamaño, giro, color, transiciones, fotos y vídeos encima, música.
-- **Textos y subtítulos**: 10 diseños, 12 tipografías y las que subas, animaciones y palabra resaltada. Subtítulos automáticos en español y otros 24 idiomas europeos, editables, con descarga en .srt.
+- **Textos y subtítulos**: 10 diseños, 13 tipografías y las que subas, animaciones y palabra resaltada. Subtítulos automáticos en español y otros 24 idiomas europeos, editables, con descarga en .srt.
 - **Quitar silencios** y muletillas con un botón.
 - **Clientes**: cada uno guarda ritmo, subtítulos, título, color, logo, música y cierre. "Montar con este estilo" lo aplica a los clips nuevos.
 - **Exportar** en MP4 para 9:16, 4:5, 1:1 y 16:9, con el volumen que usan las redes (-14 LUFS).

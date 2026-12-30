@@ -5,14 +5,14 @@ import { FONTS } from '/shared/fonts.js';
 import { fullStyle, removeSilence } from '/shared/auto.js';
 import { fit, play, redraw, resetPool, seek } from './player.js';
 import * as TL from './timeline.js';
-import { ANIM, LOOKS, customFonts, form, itemForm, textControls } from './ui.js';
+import { ANIM, LOOKS, customFonts, form, itemForm, secondControls, textControls } from './ui.js';
 
 const FMT = { '9:16': '9:16 Reels / TikTok', '4:5': '4:5 Feed', '1:1': '1:1 Cuadrado', '16:9': '16:9 YouTube' };
 const TRANS = [['none', 'Corte directo'], ['cross', 'Fundido'], ['black', 'Fundido a negro'], ['flash', 'Destello blanco'], ['slide', 'Deslizar'], ['zoom', 'Acercar']];
 
 // ===== tipografías =====
 async function fonts() {
-  const all = Object.entries(FONTS).flatMap(([n, [f, ws]]) => ws.map((w) => new FontFace(n, `url(/fonts/${f}-${w}.woff2)`, { weight: String(w) })));
+  const all = Object.entries(FONTS).flatMap(([n, [f, ws, it = []]]) => [...ws.map((w) => new FontFace(n, `url(/fonts/${f}-${w}.woff2)`, { weight: String(w) })), ...it.map((w) => new FontFace(n, `url(/fonts/${f}-${w}i.woff2)`, { weight: String(w), style: 'italic' }))]);
   for (const f of await api('GET', '/fonts')) if (!customFonts.includes(f.name)) { customFonts.push(f.name); all.push(new FontFace(f.name, `url(${f.url})`, { weight: '100 900' })); }
   await Promise.all(all.map((f) => f.load().then((x) => document.fonts.add(x), () => {})));
   redraw(); refresh('panel');
@@ -116,11 +116,12 @@ const TABI = { media: 'media', text: 'text', subs: 'subs', audio: 'audio', style
 function askMontar(s) {
   if (!S.p.main.length) return toast('Añade primero los clips en Medios', true);
   const t = h('input.wide', { placeholder: 'Ejemplo: 3 errores que te hacen perder ventas', ariaLabel: 'Título' });
+  const t2 = h('input.wide', { placeholder: 'Segunda línea (opcional)', ariaLabel: 'Segunda línea del título', style: { marginTop: '8px' } }), ct = h('input.wide', { value: s.cta.text, placeholder: 'Ejemplo: Comenta INFO y te ayudo', ariaLabel: 'Llamada final' });
   const parts = [['cuts', 'Quitar silencios y ajustar el ritmo'], ['look', 'Encuadres, color y transiciones'], ['subs', 'Subtítulos'], ['extras', 'Título, logo, música y cierre'], ['format', `Formato ${s.format}`]].map(([k, l]) => { const c = h('input', { type: 'checkbox', checked: true, value: k }); return [c, h('label.chk', {}, c, l)]; });
-  modal(h('h2', { textContent: `Montar al estilo de ${s.name}` }), h('h3', { textContent: 'Título de los primeros segundos (opcional)' }), t, h('h3', { textContent: 'Qué aplico' }), parts.map((x) => x[1]), h('p.mu.sm', { textContent: 'Si no te convence, Deshacer lo deja como estaba.' }),
+  modal(h('h2', { textContent: `Montar al estilo de ${s.name}` }), h('h3', { textContent: 'Título de los primeros segundos (opcional)' }), t, t2, h('h3', { textContent: 'Llamada final (opcional)' }), ct, h('h3', { textContent: 'Qué aplico' }), parts.map((x) => x[1]), h('p.mu.sm', { textContent: 'Si no te convence, Deshacer lo deja como estaba.' }),
     h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Montar', onclick: guard(async () => {
       const only = parts.filter(([c]) => c.checked).map(([c]) => c.value), id = S.p.id;
-      const p = await runJob(`Montando al estilo de ${s.name}`, 'POST', `/projects/${id}/montar`, { style: s.id, title: t.value.trim(), only });
+      const p = await runJob(`Montando al estilo de ${s.name}`, 'POST', `/projects/${id}/montar`, { style: s.id, title: t.value.trim(), title2: t2.value.trim(), cta: ct.value.trim(), only });
       S.words = await api('GET', `/projects/${id}/words`); setProject(p, true); fit(); seek(0); TL.zoomFit(); toast(`Montado: ${p.main.length} cortes y ${p.subs.length} subtítulos`);
     }) })));
 }
@@ -138,12 +139,13 @@ function styleEditor() {
     h('textarea', { rows: 3, value: s.notes, placeholder: 'Notas: tono, qué le gusta, qué evitar…', ariaLabel: 'Notas', oninput: (e) => { S.edit.notes = e.target.value; saveStyle(); } }),
     h('h3', { textContent: 'Vídeos de referencia' }), ...s.refs.map((r) => h('div.card', {}, h('b', { textContent: r.name }), h('p.mu.sm', { textContent: `${r.format} · ${r.dur} s · un corte cada ${r.shot} s aprox.` }), h('div', {}, r.colors.map((c) => h('i.sw', { style: { background: c }, title: c }))), h('a.sm', { href: `/estilo/${s.id}/referencias/${encodeURIComponent(r.sheet)}`, target: '_blank', textContent: 'Ver fotogramas', style: { color: 'var(--ac2)' } }))), h('div.row2', {}, up('ref', 'video/*,.mov', 'Añadir vídeos terminados')),
     h('h3', { textContent: 'Copiar del proyecto abierto' }), h('div.stack', {}, h('button.wide', { textContent: 'Usar estos subtítulos', onclick: () => { S.edit.subs = { ...S.p.subStyle }; saveStyle(); refresh('panel'); toast('Subtítulos guardados en el estilo'); } }),
-      h('button.wide', { textContent: 'Usar el texto seleccionado como título', disabled: S.sel?.kind !== 'texts' || !cur, onclick: () => { const { id, start, dur, text, anchor: a, hidden, auto, ...st } = selItem(); S.edit.title = st; S.edit.titleDur = +dur.toFixed(1); saveStyle(); toast('Título guardado en el estilo'); } }),
+      h('button.wide', { textContent: 'Usar el texto seleccionado como título', disabled: S.sel?.kind !== 'texts' || !cur, onclick: () => { const { id, start, dur, text, text2, anchor: a, hidden, auto, ...st } = selItem(); S.edit.title = st; S.edit.titleDur = +dur.toFixed(1); saveStyle(); toast('Título guardado en el estilo'); } }),
       h('button.wide', { textContent: 'Usar el color del clip seleccionado', disabled: S.sel?.kind !== 'main' || !cur, onclick: () => { S.edit.filter = { ...selItem().filter }; saveStyle(); refresh('panel'); toast('Color guardado en el estilo'); } })),
     h('h3', { textContent: 'Ritmo' }), F.select('Formato', 'format', Object.entries(FMT)), F.check('Quitar silencios', 'cuts.silence'), F.check('Quitar muletillas (eh, mmm)', 'cuts.fillers'), F.range('Pausa máx. (s)', 'cuts.maxPause', 0.1, 1.5, 0.05), F.range('Planos sin voz (s)', 'cuts.brollMax', 0, 10, 0.1),
     F.select('Encuadre', 'zoom.mode', [['none', 'Fijo'], ['alternate', 'Alternar en los cortes'], ['slow', 'Acercar despacio']]), F.range('Acercar %', 'zoom.amount', 0, 40), F.range('Cada (s)', 'zoom.every', 1, 10, 0.1), F.select('Transición', 'transition.type', TRANS),
     h('h3', { textContent: 'Color' }), F.range('Brillo', 'filter.brightness', -50, 50), F.range('Contraste', 'filter.contrast', -50, 50), F.range('Saturación', 'filter.saturation', -100, 100), F.range('Temperatura', 'filter.temp', -100, 100),
     h('h3', { textContent: 'Subtítulos y título' }), F.check('Poner subtítulos', 'subsOn'), F.range('Palabras máx.', 'subs.maxWords', 1, 10), F.range('Título (s)', 'titleDur', 1, 10, 0.5),
+    F.check('Subtítulos sin puntos ni comas', 'subs.clean'), F.check('Título en cursiva en la segunda línea', 'title.second.italic'), h('h3', { textContent: 'Llamada final sobre el vídeo' }), F.text('Texto', 'cta.text'), F.range('Duración (s)', 'cta.dur', 0.5, 6, 0.5),
     h('h3', { textContent: 'Logo' }), s.logo.file ? h('p.sm', { textContent: s.logo.file }) : '', h('div.row2', {}, up('logo', 'image/*', s.logo.file ? 'Cambiar logo' : 'Subir logo'), s.logo.file ? h('button', { textContent: 'Quitar', onclick: () => { S.edit.logo.file = ''; saveStyle(); refresh('panel'); } }) : ''), h('div', { style: { height: '8px' } }), F.range('Tamaño %', 'logo.scale', 5, 100, 1, 100), F.range('Horizontal', 'logo.x', -50, 50, 1, 100), F.range('Vertical', 'logo.y', -50, 50, 1, 100),
     h('h3', { textContent: 'Música y tipografía' }), s.music.file ? h('p.sm', { textContent: s.music.file }) : '', h('div.row2', {}, up('music', 'audio/*,.m4a', s.music.file ? 'Cambiar música' : 'Subir música'), up('font', '.ttf,.otf,.woff,.woff2', 'Subir tipografía')), h('div', { style: { height: '8px' } }), F.range('Volumen %', 'music.vol', 0, 100, 1, 100),
     h('h3', { textContent: 'Cierre' }), F.text('Texto final', 'outro.text'), F.range('Duración (s)', 'outro.dur', 1, 6, 0.5), F.color('Fondo', 'outro.bg'), F.color('Texto', 'outro.color'),
@@ -178,7 +180,7 @@ view((w) => {
   const kind = S.sel.kind, m = S.p.media[i.media];
   if (kind === 'texts' || kind === 'subs') {
     const ta = h('textarea', { rows: 3, value: i.text, ariaLabel: 'Texto', oninput: () => change(() => { const q = selItem(); if (!q) return; kind === 'subs' ? setSubText(q, ta.value.replace(/\n/g, ' ')) : (q.text = ta.value); }, `tx${i.id}`) });
-    el.replaceChildren(h('h2', { textContent: kind === 'subs' ? 'Subtítulo' : 'Texto' }), ta, kind === 'subs' ? h('p.mu.sm', { textContent: 'El diseño se aplica a todos los subtítulos.' }) : h('div', { style: { height: '10px' } }), ...textControls(F, kind === 'subs')); return;
+    el.replaceChildren(h('h2', { textContent: kind === 'subs' ? 'Subtítulo' : 'Texto' }), ta, kind === 'subs' ? h('p.mu.sm', { textContent: 'El diseño se aplica a todos los subtítulos.' }) : h('div', { style: { margin: '8px 0 12px' } }, h('input.wide', { value: i.text2 || '', placeholder: 'Segunda línea, con otra tipografía (opcional)', ariaLabel: 'Segunda línea', oninput: (e) => change(() => { const q = selItem(); if (q) q.text2 = e.target.value; }, `t2${i.id}`) })), ...textControls(F, kind === 'subs'), ...(kind === 'texts' ? secondControls(F) : [])); return;
   }
   const out = [h('h2', { textContent: m?.name || 'Fondo de color' })];
   if (kind !== 'audio' && m) out.push(h('h3', { textContent: 'Imagen' }), kind === 'main' ? F.select('Encaje', 'fit', [['cover', 'Llenar'], ['contain', 'Completo'], ['blur', 'Completo con fondo borroso']]) : '', F.range('Tamaño %', 'scale', 5, 400, 1, 100), F.range('Horizontal', 'x', -100, 100, 0.5, 100), F.range('Vertical', 'y', -100, 100, 0.5, 100), F.range('Giro', 'rot', -180, 180), F.range('Opacidad %', 'opacity', 0, 100, 1, 100), F.range('Zoom lento %', 'zoom', -30, 60));
@@ -212,7 +214,7 @@ S.onTime = () => { if (!S.p) return; $('#time').textContent = fmtT(S.t); $('#tEn
 const on = (i) => !i.hidden && S.t >= i.start - 1e-6 && S.t < end(i);
 const mctx = document.createElement('canvas').getContext('2d');
 function rect(kind, i) {
-  if (kind === 'texts') return textBox(mctx, S.p, i, i.text); if (kind === 'subs') return textBox(mctx, S.p, S.p.subStyle, i.text);
+  if (kind === 'texts') return textBox(mctx, S.p, i, i.text, i.text2); if (kind === 'subs') return textBox(mctx, S.p, S.p.subStyle, i.text);
   const m = S.p.media[i.media]; return m?.w ? clipRect(S.p, i, m.w, m.h, 0, kind === 'main') : null;
 }
 function box() {

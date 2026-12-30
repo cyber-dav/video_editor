@@ -54,7 +54,7 @@ export const ANIM = [['none', 'Ninguna'], ['pop', 'Rebote'], ['fade', 'Aparecer'
 export function textControls(F, sub) {
   return [
     F.select('Tipografía', 'font', fontOpts()), F.select('Grosor', 'weight', [[400, 'Normal'], [700, 'Negrita'], [800, 'Extra'], [900, 'Máxima']], true),
-    F.range('Tamaño', 'size', 20, 260), F.color('Color', 'color'), F.check('Todo en mayúsculas', 'upper'),
+    F.range('Tamaño', 'size', 20, 260), F.color('Color', 'color'), F.check('Todo en mayúsculas', 'upper'), F.check('Cursiva (si la tipografía la tiene)', 'italic'), ...(sub ? [F.check('Sin puntos ni comas', 'clean')] : []),
     F.seg('Alinear', 'align', [['left', 'Izq.'], ['center', 'Centro'], ['right', 'Der.']]),
     h('h3', { textContent: 'Borde, sombra y fondo' }),
     F.range('Borde', 'strokeW', 0, 40), F.color('Color borde', 'stroke'), F.range('Sombra', 'shadow', 0, 100, 1, 100), F.color('Fondo', 'bg', true), F.range('Esquinas', 'radius', 0, 80), F.range('Margen', 'pad', 0, 80),
@@ -64,7 +64,8 @@ export function textControls(F, sub) {
     F.select('Entrada', 'animIn', ANIM), F.select('Salida', 'animOut', ANIM.slice(0, -1)),
   ];
 }
-const base = { strokeW: 0, bg: '', shadow: 0, upper: false, spacing: 0, radius: 18, pad: 18, stroke: '#000000' };
+export const secondControls = (F) => [h('h3', { textContent: 'Segunda línea' }), F.select('Tipografía', 'second.font', fontOpts()), F.range('Tamaño', 'second.size', 20, 260), F.check('Cursiva', 'second.italic'), F.check('Mayúsculas', 'second.upper'), F.range('Separación', 'second.gap', -40, 80), F.range('Aparece a los (s)', 'second.delay', 0, 3, 0.1)];
+const base = { italic: false, strokeW: 0, bg: '', shadow: 0, upper: false, spacing: 0, radius: 18, pad: 18, stroke: '#000000' };
 export const LOOKS = [
   { ...base, font: 'Montserrat', weight: 800, color: '#ffffff', strokeW: 10, shadow: 0.4, highlight: '#ffe14d', highlightMode: 'color' },
   { ...base, font: 'Anton', weight: 400, color: '#ffffff', upper: true, shadow: 0.6, highlight: '#ff6a3d', highlightMode: 'color' },

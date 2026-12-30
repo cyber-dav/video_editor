@@ -49,3 +49,10 @@ test('montar dos veces no duplica nada y respeta lo hecho a mano', () => {
   assert.ok(p.texts.some((x) => x.id === 'mio')); near(Math.max(...p.audio.map(end)), totalDur(p));
 });
 test('la transición mezcla el clip anterior y el nuevo', () => { const p = proj(); p.main[1].trans = { type: 'cross', dur: 1 }; const a = activeMain(p, 10.5); assert.equal(a.length, 2); near(a[1].k, 0.5); assert.equal(activeMain(p, 11.2).length, 1); });
+test('subtítulos limpios y llamada final', () => {
+  const p = proj(); const st = { ...STYLE_DEFAULT, id: 'z', subs: { ...STYLE_DEFAULT.subs, clean: true } };
+  autoEdit(p, st, { transcripts: { a: words }, title: 'Uno', title2: 'dos', cta: 'Comenta' });
+  assert.equal(p.subs[0].text, 'hola'); assert.ok(p.subs.every((x) => !/[.,]/.test(x.text)));
+  const c = p.texts.find((x) => x.text === 'Comenta'); near(end(c), mainDur(p)); assert.ok(p.subs.every((x) => x.start + x.dur <= c.start + 1e-6));
+  assert.equal(p.texts.find((x) => x.text === 'Uno').text2, 'dos');
+});

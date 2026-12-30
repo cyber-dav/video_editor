@@ -52,7 +52,7 @@ function drawClip(ctx, p, c, src, local, main, fx = {}) {
   }
 }
 
-const fontStr = (s, size) => `${s.weight} ${size}px "${s.font}", sans-serif`;
+const fontStr = (s, size) => `${s.italic ? 'italic ' : ''}${s.weight} ${size}px "${s.font}", sans-serif`;
 
 /** Coloca las palabras de un texto en líneas. Devuelve medidas en píxeles del proyecto. */
 export function layoutText(ctx, p, st, text, words) {
@@ -91,12 +91,21 @@ export function layoutText(ctx, p, st, text, words) {
   return { lines, lh, size, u, w: Math.max(1, ...lines.map((l) => l.w)), h: lh * lines.length };
 }
 
-export function textBox(ctx, p, st, text) {
+/** Estilo ya colocado de la segunda línea: justo debajo de la primera. */
+function secondStyle(p, st, L) {
+  const s2 = { ...TEXT_DEFAULT.second, ...st.second }, u = L.u;
+  const y = st.y * p.height + L.h / 2 + (s2.gap + (s2.size * st.lineH) / 2) * u;
+  return { ...st, ...s2, strokeW: 0, bg: '', y: y / p.height };
+}
+
+export function textBox(ctx, p, st, text, text2) {
   ctx.save();
   const L = layoutText(ctx, p, st, text);
-  ctx.restore();
   const pad = (st.pad || 0) * L.u;
-  return { cx: st.x * p.width, cy: st.y * p.height, w: L.w + pad * 2, h: L.h + pad * 2 };
+  let w = L.w, h = L.h, cy = st.y * p.height;
+  if (text2) { const L2 = layoutText(ctx, p, secondStyle(p, st, L), text2); w = Math.max(w, L2.w); const e = L2.h + (st.second?.gap || 0) * L.u; h += e; cy += e / 2; }
+  ctx.restore();
+  return { cx: st.x * p.width, cy, w: w + pad * 2, h: h + pad * 2 };
 }
 
 function drawText(ctx, p, style, item, t, isSub, still) {
@@ -121,6 +130,7 @@ function drawText(ctx, p, style, item, t, isSub, still) {
   ctx.save();
   const L = layoutText(ctx, p, st, item.text, isSub ? item.words : null);
   const { u, size, lh } = L;
+  const st2 = item.text2 ? secondStyle(p, st, L) : null;
   ctx.globalAlpha = alpha;
   ctx.translate(st.x * p.width + dx * u, st.y * p.height + dy * u);
   if (st.rot) ctx.rotate((st.rot * Math.PI) / 180);
@@ -175,11 +185,16 @@ function drawText(ctx, p, style, item, t, isSub, still) {
     each((it, s, x, y) => ctx.strokeText(s, x, y));
     ctx.shadowColor = 'transparent';
   }
+  let tip = null;
   each((it, s, x, y) => {
     ctx.fillStyle = hl && st.highlightMode === 'color' && it.i === active ? st.highlight : st.color;
     ctx.fillText(s, x, y);
+    if (chars < item.text.length) { tip = [x + ctx.measureText(s).width + size * 0.06, y]; }
   });
+  if (tip) { ctx.fillStyle = st.color; ctx.fillRect(tip[0], tip[1] - size * 0.72, Math.max(2, size * 0.035), size * 0.9); } // cursor de escritura
   ctx.restore();
+  const wait = still ? 0 : st2?.delay || 0;
+  if (st2 && local >= wait) drawText(ctx, p, st2, { start: item.start + wait, dur: L0 - wait, text: item.text2 }, t, false, still);
 }
 
 /**

@@ -40,7 +40,7 @@ async function styleAsset(p, style, kind) {
 }
 
 /** Prepara lo necesario (voz, silencios, logo, música) y monta el proyecto con el estilo. */
-export async function montar(p, style, { title = '', only = null, onProgress = () => {} } = {}) {
+export async function montar(p, style, { title = '', title2 = '', cta, only = null, onProgress = () => {} } = {}) {
   if (!p.main.length) throw new HttpError(400, 'Añade primero algún clip a la línea de tiempo');
   const used = [...new Set(p.main.map((c) => c.media))].map((id) => p.media[id]).filter((m) => m?.type === 'video' && m.hasAudio);
   const sil = {};
@@ -50,7 +50,7 @@ export async function montar(p, style, { title = '', only = null, onProgress = (
   }
   onProgress('Montando con el estilo', 1);
   const assets = { logo: await styleAsset(p, style, 'logo'), music: await styleAsset(p, style, 'music') };
-  return autoEdit(p, style, { transcripts: await transcripts(p), silences: sil, title, assets, only });
+  return autoEdit(p, style, { transcripts: await transcripts(p), silences: sil, title, title2, cta, assets, only });
 }
 
 // ---------- vídeos de referencia ----------

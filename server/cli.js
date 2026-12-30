@@ -36,7 +36,7 @@ const C = {
     for (const m of Object.values(p.media)) if (m.type === 'video' && m.hasAudio) await transcribe(p.id, m, { onProgress: bar });
     say(timelineWords(p, await transcripts(p)).map((w) => `${w.s.toFixed(2)}\t${w.e.toFixed(2)}\t${w.clip}\t${w.t}`).join('\n'));
   },
-  async montar() { const p = await L.loadProject(pos[0]); await A.montar(p, await A.loadStyle(opt.estilo), { title: opt.titulo || '', only: opt.solo ? opt.solo.split(',') : null, onProgress: bar }); await L.saveProject(p); say(`Montado: ${p.main.length} cortes, ${p.subs.length} subtítulos, ${totalDur(p).toFixed(1)} s`); },
+  async montar() { const p = await L.loadProject(pos[0]); await A.montar(p, await A.loadStyle(opt.estilo), { title: opt.titulo || '', title2: opt.titulo2 || '', cta: opt.cta, only: opt.solo ? opt.solo.split(',') : null, onProgress: bar }); await L.saveProject(p); say(`Montado: ${p.main.length} cortes, ${p.subs.length} subtítulos, ${totalDur(p).toFixed(1)} s`); },
   async texto() { const p = await L.loadProject(pos[0]); const { TEXT_DEFAULT, uid } = await import('../shared/model.js'); p.texts.push(anchor(p, { ...TEXT_DEFAULT, id: uid(), text: pos[1], start: +(opt.en || 0), dur: +(opt.dura || 3), ...(opt.estilo ? JSON.parse(opt.estilo) : {}) })); await L.saveProject(p); say('Texto añadido'); },
   async ver() { const p = await L.loadProject(pos[0]); const d = totalDur(p); const n = +(opt.n || 12); const ts = opt.t ? String(opt.t).split(',').map(Number) : Array.from({ length: n }, (_, i) => ((i + 0.5) * d) / n); const o = opt.salida || path.join(L.projDir(p.id), 'revision.png'); await contactSheet(p, ts, o); say(o); },
   async exportar() { const p = await L.loadProject(pos[0]); const o = opt.salida || path.join(L.projDir(p.id), 'exportados', `${L.slug(p.name)}-${Date.now()}.mp4`); const t = Date.now(); await exportVideo(p, o, { size: +(opt.calidad || 1080), onProgress: bar }); say(`${o}  (${((Date.now() - t) / 1000).toFixed(0)} s)`); },
@@ -55,7 +55,7 @@ if (!C[cmd]) {
   nuevo "Título" clip1.mp4 clip2.mov [--formato 9:16]
   importar <proyecto> clip.mp4 [...]
   transcribir <proyecto>                           palabras con tiempos (inicio, fin, clip, palabra)
-  montar <proyecto> --estilo <estilo> [--titulo "Gancho"] [--solo cuts,look,subs,extras,format]
+  montar <proyecto> --estilo <estilo> [--titulo "Gancho"] [--titulo2 "segunda línea"] [--cta "Llamada final"] [--solo cuts,look,subs,extras,format]
   texto <proyecto> "Texto" --en 2 --dura 3 [--estilo '{"y":0.2}']
   ver <proyecto> [--n 12 | --t 1.5,3] [--salida x.png]   hoja de fotogramas para revisar
   exportar <proyecto> [--calidad 1080] [--salida x.mp4]

@@ -94,7 +94,7 @@ on('POST', '/api/projects/([^/]+)/montar', async (req, [id]) => {
   return job('montar', async (step) => {
     const p = await L.loadProject(id);
     const rev = p.rev;
-    await A.montar(p, await A.loadStyle(b.style), { title: b.title, only: b.only, onProgress: step });
+    await A.montar(p, await A.loadStyle(b.style), { title: b.title, title2: b.title2, cta: b.cta, only: b.only, onProgress: step });
     return L.saveProject(p, rev);
   });
 });

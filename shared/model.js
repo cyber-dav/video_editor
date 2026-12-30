@@ -10,11 +10,13 @@ export const FORMATS = {
 export const TEXT_DEFAULT = {
   font: 'Montserrat', weight: 800, size: 78, color: '#ffffff', stroke: '#000000', strokeW: 0,
   shadow: 0.5, bg: '', bgOpacity: 1, radius: 18, pad: 18, upper: false, align: 'center', spacing: 0, lineH: 1.15,
-  x: 0.5, y: 0.5, maxW: 0.86, rot: 0, opacity: 1, animIn: 'none', animOut: 'none',
+  x: 0.5, y: 0.5, maxW: 0.86, rot: 0, opacity: 1, animIn: 'none', animOut: 'none', italic: false,
+  // segunda línea opcional (item.text2) con su propia tipografía, debajo de la primera
+  second: { font: 'Instrument Serif', weight: 400, italic: true, upper: false, size: 92, spacing: -2, gap: 0, delay: 0.7, animIn: 'type' },
 };
 export const SUB_DEFAULT = {
   ...TEXT_DEFAULT, size: 72, y: 0.72, strokeW: 10, shadow: 0.4, maxW: 0.82, animIn: 'pop',
-  highlight: '#ffe14d', highlightMode: 'color', maxWords: 4, maxChars: 24,
+  highlight: '#ffe14d', highlightMode: 'color', maxWords: 4, maxChars: 24, clean: false,
 };
 export const FILTER_DEFAULT = { brightness: 0, contrast: 0, saturation: 0, temp: 0 };
 
@@ -209,6 +211,16 @@ export function buildSubs(p, words) {
     g.push(w);
   }
   flush();
+  if (st.clean) { // estilo limpio: sin puntuación ni mayúscula de inicio de frase
+    groups.forEach((gr, gi) => {
+      groups[gi] = gr.map((w, i) => {
+        const before = i ? gr[i - 1] : groups[gi - 1]?.at(-1);
+        let t = w.t.replace(/[.,;:…]+(?=["»)]*$)/, '');
+        if (!before || SENT.test(before.raw ?? before.t)) t = t.replace(/^([¿¡"«]*)(\p{Lu})(?=\p{Ll}|$)/u, (_, a, b) => a + b.toLowerCase());
+        return { ...w, t: t || w.t, raw: w.t };
+      });
+    });
+  }
   p.subs = groups.map((gr, i) => {
     const s = gr[0].s;
     const next = groups[i + 1]?.[0].s ?? Infinity;

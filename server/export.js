@@ -14,7 +14,7 @@ import { len, totalDur, clamp } from '../shared/model.js';
 
 let fontsOk = false;
 export function loadFonts() {
-  if (!fontsOk) for (const [name, [file, ws]] of Object.entries(FONTS)) for (const w of ws) GlobalFonts.registerFromPath(path.join(ROOT, 'web/fonts', `${file}-${w}.woff2`), name);
+  if (!fontsOk) for (const [name, [file, ws, it = []]] of Object.entries(FONTS)) for (const w of [...ws, ...it.map((x) => `${x}i`)]) GlobalFonts.registerFromPath(path.join(ROOT, 'web/fonts', `${file}-${w}.woff2`), name);
   fontsOk = true;
   for (const s of fs.readdirSync(STYLES)) { // tipografías propias de cada cliente
     const d = path.join(STYLES, s, 'fuentes');
