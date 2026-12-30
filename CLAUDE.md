@@ -22,3 +22,11 @@ Al editar `proyecto.json` a mano: usa `loadProject`/`saveProject` de `server/lib
 - No se usa Remotion a propósito: su licencia es de pago para empresas de más de 3 personas.
 - `datos/` tiene material de clientes y el repositorio es público: nunca lo subas.
 - Pruebas: `npm test`.
+
+## Versión artefacto (`artefacto/`)
+El mismo editor funcionando dentro de una página de claude.ai, sin servidor. `artefacto/motor.js` sustituye a `web/motor.js`: hace en el navegador lo del servidor (importar, voz, montar, exportar). Lo demás de `web/` y `shared/` es común: cualquier función nueva del servidor hay que añadirla en los dos motores.
+- Construir: `npm run artefacto -- <carpeta del modelo sherpa-onnx-nemo-fast-conformer-ctc-es-1424-int8>` (necesita `npm install`, con dependencias de desarrollo). Se publica `artefacto/salida` con `publish_files`, en tandas de menos de 64 MB; en un cambio pequeño basta con los archivos tocados.
+- Datos: base de datos del artefacto. `proyectos/<id>` (mismo formato que `proyecto.json`), `estilos/<id>`, `guiones/<id de medio>` con `palabras: [[texto, inicio, fin]]`. `borrado: true` = papelera.
+- Editar uno de sus proyectos: `db_get`, cambiarlo con `shared/model.js` o `shared/auto.js`, **sumar 1 a `rev`** y `db_write` con `ifVersion`. Si ella lo tiene abierto se actualiza solo.
+- Ver los clips: `media[id].nube` da el id de cada archivo subido; `read_asset` por trozos de 4 MB (`<id>.previa.mp4` es la copia ligera). Con `node artefacto/traer.js proyecto.json carpeta` y `ver` se revisa el montaje.
+- Exportar solo puede hacerlo ella, desde la página (los originales están en su navegador).

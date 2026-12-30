@@ -1,4 +1,5 @@
 import { S, $, h, icon, view, change, begin, finish, refresh, fmtT, api } from './core.js';
+import { mediaUrl, peaks as loadPeaks } from './motor.js';
 import { anchor, end, len, relayout, totalDur, trimItem, newClip, insertClip, uid } from '/shared/model.js';
 import { seek, redraw, play } from './player.js';
 
@@ -14,12 +15,12 @@ function lanes(items) { // reparte en filas lo que coincide en el tiempo
 }
 function strip(m) {
   let i = strips.get(m.id);
-  if (!i) { i = new Image(); i.onload = draw; i.src = `/medios/${S.p.id}/${m.strip || m.file}`; strips.set(m.id, i); }
+  if (!i) { i = new Image(); i.onload = draw; i.src = mediaUrl(S.p.id, m.strip || m.file); strips.set(m.id, i); }
   return i.complete && i.naturalWidth ? i : null;
 }
 function peaks(m) {
   if (!m.peaks) return null;
-  if (!S.peaks[m.id]) { S.peaks[m.id] = []; fetch(`/medios/${S.p.id}/${m.peaks}`).then((r) => r.json()).then((v) => { S.peaks[m.id] = v; draw(); }); }
+  if (!S.peaks[m.id]) { S.peaks[m.id] = []; loadPeaks(S.p.id, m).then((v) => { S.peaks[m.id] = v; draw(); }, () => {}); }
   return S.peaks[m.id];
 }
 function paint(cv, c, m, w, H, kind) {

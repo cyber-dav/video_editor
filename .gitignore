@@ -4,3 +4,4 @@ datos/
 .node/
 .modelos/
 *.log
+artefacto/salida/

@@ -1,5 +1,6 @@
 // Estado, deshacer/rehacer, guardado y utilidades.
 import { relayout } from '/shared/model.js';
+import { api, events, upload } from './motor.js';
 
 export const S = { p: null, t: 0, playing: false, sel: null, px: 60, tab: 'media', words: {}, styles: [], snap: true, peaks: {}, clipboard: null };
 export const $ = (s, r = document) => r.querySelector(s);
@@ -29,20 +30,7 @@ export function icon(n) {
 }
 export const fmtT = (t, f = true) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}${f ? `.${Math.floor((t % 1) * 10)}` : ''}`; };
 export function toast(msg, err) { const d = h('div', { textContent: msg, className: err ? 'err' : '' }); $('#toasts').append(d); setTimeout(() => d.remove(), err ? 7000 : 3200); }
-export async function api(m, u, b) {
-  const r = await fetch(`/api${u}`, { method: m, ...(b ? { body: JSON.stringify(b), headers: { 'content-type': 'application/json' } } : {}) }).catch(() => { throw new Error('El editor se ha cerrado. Vuelve a abrir "Iniciar editor".'); });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Algo ha fallado'), { status: r.status });
-  return j;
-}
-export function upload(url, file, onP) {
-  return new Promise((ok, ko) => {
-    const x = new XMLHttpRequest(); x.open('POST', `/api${url}?name=${encodeURIComponent(file.name)}`);
-    x.upload.onprogress = (e) => onP?.(e.loaded / e.total);
-    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* vacío */ } x.status < 300 ? ok(j) : ko(new Error(j.error || 'No se ha podido subir')); };
-    x.onerror = () => ko(new Error('No se ha podido subir el archivo')); x.send(file);
-  });
-}
+export { api, upload };
 
 // ---- dibujar la pantalla ----
 const views = [];
@@ -88,9 +76,8 @@ addEventListener('beforeunload', (e) => { if (busy()) { flush().catch(() => {});
 
 // ---- tareas largas ----
 const waits = new Map();
-export function listen(onChanged) {
-  const es = new EventSource('/api/events');
-  es.onmessage = (e) => { const d = JSON.parse(e.data); if (d.type === 'job') waits.get(d.job.id)?.(d.job); else if (d.type === 'changed') onChanged(d.id); };
+export function listen(onChanged, onOther) {
+  events((d) => { if (d.type === 'job') waits.get(d.job.id)?.(d.job); else if (d.type === 'changed') onChanged(d.id); else onOther?.(d); });
 }
 export function modal(...kids) { const d = h('div', {}, ...kids); $('#modal').replaceChildren(d); $('#modal').hidden = false; d.querySelector('input,button')?.focus(); return d; }
 export const closeModal = () => { $('#modal').hidden = true; $('#modal').replaceChildren(); };

@@ -1,5 +1,6 @@
 // Vista previa: mantiene los vídeos sincronizados con el reloj y pinta con el mismo código que la exportación.
 import { S, $, view } from './core.js';
+import { mediaUrl } from './motor.js';
 import { activeMain, gainAt, len, totalDur } from '/shared/model.js';
 import { drawFrame } from '/shared/render.js';
 
@@ -8,7 +9,7 @@ let ac = null, last = 0, waitFrom = 0;
 const cv = $('#cv'), ctx = cv.getContext('2d');
 let need = true;
 export const redraw = () => { need = true; };
-const url = (m) => `/medios/${S.p.id}/${encodeURIComponent(m.proxy || m.file)}`;
+const url = (m) => mediaUrl(S.p.id, m.proxy || m.file);
 
 function el(c, m) {
   let e = pool.get(c.id);

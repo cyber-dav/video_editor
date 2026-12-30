@@ -31,3 +31,6 @@ En la carpeta `datos/`: proyectos, estilos de clientes y vídeos exportados. Esa
 ## Licencias
 
 FFmpeg (GPL), sherpa-onnx (Apache 2.0), modelo de voz NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0), tipografías con licencia SIL OFL.
+
+## Dentro de Claude, sin instalar nada
+La carpeta `artefacto/` contiene la versión que se abre como página en claude.ai. Los proyectos se guardan en tu cuenta de Claude y los clips originales en tu navegador. Usa Mediabunny (MPL-2.0), onnxruntime-web (MIT) y el modelo de voz FastConformer en español de NVIDIA (CC-BY-4.0).

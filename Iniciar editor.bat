@@ -18,7 +18,7 @@ set "PATH=%~dp0.node\node-%NV%-win-x64;%PATH%"
 :deps
 if not exist "node_modules\.package-lock.json" (
   echo   Instalando las piezas del editor...
-  call npm ci --no-audit --no-fund
+  call npm ci --omit=dev --no-audit --no-fund
   if errorlevel 1 goto fail
 )
 node server\prepare.js

@@ -1,4 +1,5 @@
-import { S, $, h, icon, view, refresh, change, begin, finish, undo, redo, can, setProject, selItem, flush, busy, listen, modal, closeModal, runJob, guard, toast, api, upload, fmtT } from './core.js';
+import { S, $, h, icon, view, refresh, change, begin, finish, undo, redo, can, setProject, selItem, flush, busy, dirty, listen, modal, closeModal, runJob, guard, toast, api, upload, fmtT } from './core.js';
+import * as M from './motor.js';
 import { FORMATS, anchor, buildSubs, clipAt, end, len, newClip, relayout, removeItem, setSubText, splitItem, timelineWords, totalDur, trimItem, uid, TEXT_DEFAULT } from '/shared/model.js';
 import { clipRect, drawFrame, textBox } from '/shared/render.js';
 import { FONTS } from '/shared/fonts.js';
@@ -20,18 +21,19 @@ async function fonts() {
 
 // ===== inicio =====
 async function home() {
-  play(false); await flush().catch(() => {}); resetPool(); S.p = null; $('#editor').hidden = true; $('#home').hidden = false; history.replaceState(null, '', '/');
+  play(false); await flush().catch(() => {}); resetPool(); S.p = null; $('#editor').hidden = true; $('#home').hidden = false; location.hash = '';
   const list = await api('GET', '/projects');
   $('#home').replaceChildren(
-    h('h1', { textContent: 'Editor de vídeo' }), h('p.mu', { textContent: 'Elige un formato para empezar un vídeo nuevo.' }),
+    h('h1', { textContent: 'Editor de vídeo' }), h('p.mu', { textContent: M.T.home }),
     h('div.news', {}, Object.entries(FMT).map(([k, t]) => { const [w, hh] = FORMATS[k]; return h('button', { onclick: guard(async () => open((await api('POST', '/projects', { name: 'Vídeo nuevo', format: k })).id)) }, h('i', { style: { width: `${w / 60}px`, height: `${hh / 60}px` } }), t); })),
     list.length ? h('h2', { textContent: 'Tus proyectos' }) : '',
-    h('div.projs', {}, list.map((p) => h('div.pjw', {}, h('button.pj', { onclick: guard(() => open(p.id)) }, h('div.im', { style: p.thumb ? { backgroundImage: `url("/medios/${p.id}/${encodeURIComponent(p.thumb)}")` } : {} }), h('b', { textContent: p.name }), h('span.mu.sm', { textContent: `${fmtT(p.dur, false)} · ${new Date(p.updated).toLocaleDateString('es')}` })),
-      h('button.ico', { title: 'Enviar a la papelera', onclick: () => { modal(h('h2', { textContent: `¿Quitar "${p.name}"?` }), h('p.mu', { textContent: 'Se mueve a la carpeta datos/papelera, por si lo necesitas otra vez.' }), h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Quitar', onclick: guard(async () => { await api('DELETE', `/projects/${p.id}`); closeModal(); home(); }) }))); } }, icon('del'))))));
+    h('div.projs', {}, list.map((p) => h('div.pjw', {}, h('button.pj', { onclick: guard(() => open(p.id)) }, h('div.im', { style: p.thumb ? { backgroundImage: `url("${M.mediaUrl(p.id, p.thumb)}")` } : {} }), h('b', { textContent: p.name }), h('span.mu.sm', { textContent: `${fmtT(p.dur, false)} · ${new Date(p.updated).toLocaleDateString('es')}` })),
+      h('button.ico', { title: 'Enviar a la papelera', onclick: () => { modal(h('h2', { textContent: `¿Quitar "${p.name}"?` }), h('p.mu', { textContent: M.T.trash }), h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Quitar', onclick: guard(async () => { await api('DELETE', `/projects/${p.id}`); closeModal(); home(); }) }))); } }, icon('del'))))));
+  const b = await M.installButton(); if (b && !S.p) $('#home h1').after(h('button.pri', { textContent: b.text, style: { float: 'right' }, onclick: guard(b.run) }));
 }
 async function open(id) {
   const p = await api('GET', `/projects/${id}`);
-  resetPool(); S.peaks = {}; S.tab = p.main.length ? S.tab : 'media'; $('#home').hidden = true; $('#editor').hidden = false; history.replaceState(null, '', `/#${id}`);
+  resetPool(); S.peaks = {}; S.tab = p.main.length ? S.tab : 'media'; $('#home').hidden = true; $('#editor').hidden = false; location.hash = id;
   setProject(p); S.styles = await api('GET', '/styles'); S.words = await api('GET', `/projects/${id}/words`); refresh(); fit(); TL.zoomFit();
 }
 
@@ -85,9 +87,9 @@ const PANELS = {
   media: ['Medios', () => {
     const used = new Set(['main', 'overlays', 'audio'].flatMap((k) => S.p[k].map((c) => c.media)));
     const ms = Object.values(S.p.media).filter((m) => !m.from);
-    return [h('button.empty', { onclick: () => pick(MEDIA, true, importFiles) }, h('b', { textContent: 'Añadir clips' }), 'Vídeos, fotos o música. También puedes arrastrarlos aquí.'),
+    return [h('button.empty', { onclick: () => pick(MEDIA, true, importFiles) }, h('b', { textContent: 'Añadir clips' }), 'Vídeos, fotos o música. También puedes arrastrarlos aquí.'), M.status(S.p) ? h('p.mu.sm', { textContent: M.status(S.p) }) : '',
       h('div.grid', {}, ms.map((m) => h(`div.md${used.has(m.id) ? '.used' : ''}`, { draggable: true, title: m.name, ondragstart: (e) => e.dataTransfer.setData('text/medio', m.id), ondblclick: () => TL.addMedia(m) },
-        h('div.im', { style: m.thumb ? { backgroundImage: `url("/medios/${S.p.id}/${encodeURIComponent(m.thumb)}")` } : {} }, m.thumb ? '' : icon('audio')),
+        h('div.im', { style: m.thumb ? { backgroundImage: `url("${M.mediaUrl(S.p.id, m.thumb)}")` } : {} }, m.thumb ? '' : icon('audio')),
         m.dur ? h('small', { textContent: fmtT(m.dur, false) }) : '', h('button', { textContent: '+', title: 'Añadir a la línea de tiempo', onclick: () => TL.addMedia(m) }), h('p', { textContent: m.name }))))];
   }],
   text: ['Texto', () => [
@@ -96,7 +98,7 @@ const PANELS = {
   subs: ['Subtítulos', () => {
     const list = S.p.subs.filter((s) => !s.hidden);
     return [h('div.stack', {}, h('button.pri.wide', { textContent: S.p.subs.length ? 'Volver a generar subtítulos' : 'Generar subtítulos automáticos', onclick: autoSubs }),
-      S.p.subs.length ? h('div.row2', {}, h('button', { textContent: 'Diseño', onclick: () => TL.select('subs', (list.find((s) => S.t >= s.start && S.t < end(s)) || list[0])?.id) }), h('button', { textContent: 'Descargar .srt', onclick: guard(async () => { await flush(); location.href = `/api/projects/${S.p.id}/srt`; }) })) : h('p.mu.sm', { textContent: 'Escucho la voz en tu propio ordenador y escribo cada frase en su momento. La primera vez descarga el modelo de voz (unos 490 MB).' })),
+      S.p.subs.length ? h('div.row2', {}, h('button', { textContent: 'Diseño', onclick: () => TL.select('subs', (list.find((s) => S.t >= s.start && S.t < end(s)) || list[0])?.id) }), h('button', { textContent: M.T.srt, onclick: guard(async () => { await flush(); await M.srt(S.p); }) })) : h('p.mu.sm', { textContent: M.T.asr })),
       S.p.subs.length ? h('label.chk', {}, h('input', { type: 'checkbox', checked: S.p.subsOn, onchange: (e) => change((p) => { p.subsOn = e.target.checked; }) }), 'Mostrar en el vídeo') : '',
       h('h3', { textContent: 'Diseños' }), h('div.pres', {}, LOOKS.map((l) => h('button', { ariaLabel: `Diseño ${l.font}`, onclick: () => change((p) => Object.assign(p.subStyle, l)) }, chip(l, 'Así queda')))),
       list.length ? h('h3', { textContent: 'Texto' }) : '',
@@ -137,7 +139,7 @@ function styleEditor() {
   const cur = selItem();
   return [h('button', { textContent: '‹  Clientes', onclick: guard(async () => { await saveStyle(true); S.edit = null; refresh('panel'); }) }), h('h3', { textContent: 'Cliente' }), F.text('Nombre', 'name'),
     h('textarea', { rows: 3, value: s.notes, placeholder: 'Notas: tono, qué le gusta, qué evitar…', ariaLabel: 'Notas', oninput: (e) => { S.edit.notes = e.target.value; saveStyle(); } }),
-    h('h3', { textContent: 'Vídeos de referencia' }), ...s.refs.map((r) => h('div.card', {}, h('b', { textContent: r.name }), h('p.mu.sm', { textContent: `${r.format} · ${r.dur} s · un corte cada ${r.shot} s aprox.` }), h('div', {}, r.colors.map((c) => h('i.sw', { style: { background: c }, title: c }))), h('a.sm', { href: `/estilo/${s.id}/referencias/${encodeURIComponent(r.sheet)}`, target: '_blank', textContent: 'Ver fotogramas', style: { color: 'var(--ac2)' } }))), h('div.row2', {}, up('ref', 'video/*,.mov', 'Añadir vídeos terminados')),
+    h('h3', { textContent: 'Vídeos de referencia' }), ...s.refs.map((r) => h('div.card', {}, h('b', { textContent: r.name }), h('p.mu.sm', { textContent: `${r.format} · ${r.dur} s · un corte cada ${r.shot} s aprox.` }), h('div', {}, r.colors.map((c) => h('i.sw', { style: { background: c }, title: c }))), h('button.sm', { textContent: 'Ver fotogramas', onclick: () => modal(h('h2', { textContent: r.name }), h('img', { src: M.styleUrl(s.id, 'referencias', r.sheet), alt: 'Fotogramas del vídeo', style: { maxWidth: '100%', maxHeight: '65vh' } }), h('div.row2', {}, h('button', { textContent: 'Cerrar', onclick: closeModal }))) }))), h('div.row2', {}, up('ref', 'video/*,.mov', 'Añadir vídeos terminados')),
     h('h3', { textContent: 'Copiar del proyecto abierto' }), h('div.stack', {}, h('button.wide', { textContent: 'Usar estos subtítulos', onclick: () => { S.edit.subs = { ...S.p.subStyle }; saveStyle(); refresh('panel'); toast('Subtítulos guardados en el estilo'); } }),
       h('button.wide', { textContent: 'Usar el texto seleccionado como título', disabled: S.sel?.kind !== 'texts' || !cur, onclick: () => { const { id, start, dur, text, text2, anchor: a, hidden, auto, ...st } = selItem(); S.edit.title = st; S.edit.titleDur = +dur.toFixed(1); saveStyle(); toast('Título guardado en el estilo'); } }),
       h('button.wide', { textContent: 'Usar el color del clip seleccionado', disabled: S.sel?.kind !== 'main' || !cur, onclick: () => { S.edit.filter = { ...selItem().filter }; saveStyle(); refresh('panel'); toast('Color guardado en el estilo'); } })),
@@ -149,7 +151,7 @@ function styleEditor() {
     h('h3', { textContent: 'Logo' }), s.logo.file ? h('p.sm', { textContent: s.logo.file }) : '', h('div.row2', {}, up('logo', 'image/*', s.logo.file ? 'Cambiar logo' : 'Subir logo'), s.logo.file ? h('button', { textContent: 'Quitar', onclick: () => { S.edit.logo.file = ''; saveStyle(); refresh('panel'); } }) : ''), h('div', { style: { height: '8px' } }), F.range('Tamaño %', 'logo.scale', 5, 100, 1, 100), F.range('Horizontal', 'logo.x', -50, 50, 1, 100), F.range('Vertical', 'logo.y', -50, 50, 1, 100),
     h('h3', { textContent: 'Música y tipografía' }), s.music.file ? h('p.sm', { textContent: s.music.file }) : '', h('div.row2', {}, up('music', 'audio/*,.m4a', s.music.file ? 'Cambiar música' : 'Subir música'), up('font', '.ttf,.otf,.woff,.woff2', 'Subir tipografía')), h('div', { style: { height: '8px' } }), F.range('Volumen %', 'music.vol', 0, 100, 1, 100),
     h('h3', { textContent: 'Cierre' }), F.text('Texto final', 'outro.text'), F.range('Duración (s)', 'outro.dur', 1, 6, 0.5), F.color('Fondo', 'outro.bg'), F.color('Texto', 'outro.color'),
-    h('h3', {}), h('button.wide.danger', { textContent: 'Quitar este cliente', onclick: () => modal(h('h2', { textContent: `¿Quitar a ${s.name}?` }), h('p.mu', { textContent: 'Su estilo se mueve a datos/papelera. Los vídeos ya montados no cambian.' }), h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Quitar', onclick: guard(async () => { clearTimeout(stT); await api('DELETE', `/styles/${s.id}`); S.styles = S.styles.filter((x) => x.id !== s.id); S.edit = null; closeModal(); refresh('panel'); }) }))) })];
+    h('h3', {}), h('button.wide.danger', { textContent: 'Quitar este cliente', onclick: () => modal(h('h2', { textContent: `¿Quitar a ${s.name}?` }), h('p.mu', { textContent: M.T.trashStyle }), h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Quitar', onclick: guard(async () => { clearTimeout(stT); await api('DELETE', `/styles/${s.id}`); S.styles = S.styles.filter((x) => x.id !== s.id); S.edit = null; closeModal(); refresh('panel'); }) }))) })];
 }
 function addText(over = {}) {
   change((p) => { const t = anchor(p, { ...TEXT_DEFAULT, id: uid(), text: 'Escribe aquí', start: S.t, dur: 3, animIn: 'pop', ...over }); delete t.highlight; delete t.highlightMode; p.texts.push(t); S.sel = { kind: 'texts', id: t.id }; });
@@ -159,7 +161,7 @@ function addText(over = {}) {
 let panelKey = '';
 view((w) => {
   if (!S.p) return;
-  $('#tabs').replaceChildren(...Object.entries(PANELS).map(([k, [n]]) => h(`button${S.tab === k ? '.on' : ''}`, { onclick: () => { S.tab = k; refresh('panel'); } }, icon(TABI[k]), n)));
+  $('#tabs').replaceChildren(...Object.entries(PANELS).map(([k, [n]]) => h(`button${S.tab === k ? '.on' : ''}`, { onclick: () => { S.tab = k; if (innerWidth <= 980) S.sel = null; refresh(); } }, icon(TABI[k]), n)));
   const el = $('#panel');
   if (w === 'soft' || (w === 'sel' && S.tab !== 'style')) return; // no se pierde el foco al escribir
   const key = `${S.tab}${S.edit?.id || ''}`, y = key === panelKey ? el.scrollTop : 0; panelKey = key;
@@ -170,6 +172,7 @@ function marks() { if (S.tab === 'subs') for (const d of document.querySelectorA
 // ===== inspector =====
 let inspKey = '', inspF = null;
 view((w) => {
+  $('#editor').classList.toggle('sel', !!(S.p && selItem()));
   if (!S.p || w === 'panel') return;
   const el = $('#insp'), i = selItem(), key = i ? S.sel.kind + i.id : `p${S.p.id}`;
   if (w === 'soft' && key === inspKey) { inspF?.sync(); return; }
@@ -200,6 +203,7 @@ const copy = () => { const i = selItem(); if (i) S.clipboard = { kind: S.sel.kin
 const paste = (at = S.t) => { const c = S.clipboard; if (!c || (c.item.media && !S.p.media[c.item.media])) return; change((p) => { const n = structuredClone(c.item); n.id = uid(); delete n.auto; if (c.kind === 'main') { const i = p.main.findIndex((x) => at < x.start + len(x) / 2); p.main.splice(i < 0 ? p.main.length : i, 0, n); } else { n.start = at; if (c.kind !== 'audio') anchor(p, n); p[c.kind].push(n); } S.sel = { kind: c.kind, id: n.id }; }); };
 const dup = () => { const i = selItem(); if (!i) return; const k = S.clipboard; copy(); paste(S.sel.kind === 'main' ? end(i) - 0.001 + 0.002 : end(i)); S.clipboard = k; };
 view((w) => {
+  $('#editor').classList.toggle('sel', !!(S.p && selItem()));
   if (!S.p || w === 'panel') return;
   const b = (ic, t, tip, fn, dis) => h('button', { title: tip, onclick: fn, disabled: !!dis }, icon(ic), t), i = !!selItem(), any = !!S.p.main.length || i;
   $('#tools').replaceChildren(b('split', 'Cortar', 'Cortar por el cabezal (S)', split, !any), b('left', 'Quitar antes', 'Recortar lo de antes del cabezal (Q)', () => cutTo('l'), !any), b('right', 'Quitar después', 'Recortar lo de después del cabezal (W)', () => cutTo('r'), !any), b('copy', 'Duplicar', 'Ctrl+D', dup, !i), b('del', 'Borrar', 'Supr', del, !i), h('hr'),
@@ -254,7 +258,7 @@ function exportar() {
   const q = h('select', {}, [[1080, 'Alta (1080p), para publicar'], [720, 'Media (720p), más ligera'], [1440, 'Muy alta (1440p)']].map(([v, t]) => h('option', { value: v, textContent: t }))), n = h('input', { type: 'checkbox', checked: true });
   modal(h('h2', { textContent: 'Exportar vídeo' }), h('p.mu', { textContent: `${fmtT(totalDur(S.p))} · ${FMT[S.p.format]} · MP4` }), h('div.f', {}, h('label', { textContent: 'Calidad' }), q), h('label.chk', {}, n, 'Igualar el volumen al de redes sociales'), h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Exportar', onclick: guard(async () => {
     const r = await runJob('Exportando', 'POST', `/projects/${S.p.id}/export`, { size: +q.value, normalize: n.checked });
-    modal(h('h2', { textContent: 'Tu vídeo está listo' }), h('video', { src: r.url, controls: true }), h('p.mu.sm', { textContent: r.path, style: { wordBreak: 'break-all' } }), h('div.row2', {}, h('button', { textContent: 'Cerrar', onclick: closeModal }), h('button.pri', { textContent: 'Abrir carpeta', onclick: () => api('POST', `/projects/${S.p.id}/folder`, {}) })));
+    modal(h('h2', { textContent: 'Tu vídeo está listo' }), h('video', { src: r.url, controls: true }), h('p.mu.sm', { textContent: r.path, style: { wordBreak: 'break-all' } }), h('div.row2', {}, h('button', { textContent: 'Cerrar', onclick: closeModal }), h('button.pri', { textContent: M.T.save, onclick: guard(() => M.saveExport(r, S.p.id)) })));
   }) })));
 }
 
@@ -277,7 +281,17 @@ addEventListener('keydown', (e) => {
 });
 
 // Claude ha cambiado el proyecto desde fuera: se recarga solo.
-listen(async (id) => { if (S.p?.id !== id || busy() || !$('#modal').hidden) return; const p = await api('GET', `/projects/${id}`).catch(() => null); if (p && S.p?.id === id && p.rev > S.p.rev && !busy()) { S.words = await api('GET', `/projects/${id}/words`); setProject(p, true); toast('Proyecto actualizado con cambios nuevos'); } });
+const reload = async (id) => {
+  if (S.p?.id !== id) return;
+  if (busy() || !$('#modal').hidden) return void setTimeout(() => reload(id), 1000); // en mitad de algo: se espera
+  const p = await api('GET', `/projects/${id}`).catch(() => null); if (!p || S.p?.id !== id || p.rev <= S.p.rev || busy()) return;
+  S.words = await api('GET', `/projects/${id}/words`); setProject(p, true); toast('Proyecto actualizado con cambios nuevos');
+};
+listen((id) => (id === 'medios' ? refresh('panel') : reload(id)), (d) => {
+  if (d.type === 'aviso') toast(d.text, true);
+  if (d.type === 'estilos' && S.p && !S.edit) api('GET', '/styles').then((l) => { S.styles = l; refresh('panel'); });
+  if (d.type === 'nube') { const m = S.p?.id === d.pid && S.p.media[d.mid]; if (m) { m.nube = { ...m.nube, ...d.add }; dirty(); } else M.noteCloud(d.pid, d.mid, d.add); } // copia ligera guardada
+});
 
 fonts();
 const first = decodeURIComponent(location.hash.slice(1));
