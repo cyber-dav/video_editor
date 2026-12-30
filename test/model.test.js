@@ -56,3 +56,10 @@ test('subtítulos limpios y llamada final', () => {
   const c = p.texts.find((x) => x.text === 'Comenta'); near(end(c), mainDur(p)); assert.ok(p.subs.every((x) => x.start + x.dur <= c.start + 1e-6));
   assert.equal(p.texts.find((x) => x.text === 'Uno').text2, 'dos');
 });
+test('hablando seguido también cambia de encuadre, sin partir palabras ni perder vídeo', () => {
+  const p = proj(); const w = Array.from({ length: 24 }, (_, i) => ({ t: `p${i}`, s: i * 0.4, e: i * 0.4 + 0.35 }));
+  const st = { ...STYLE_DEFAULT, id: 'z', zoom: { mode: 'alternate', amount: 8, every: 1.6 } };
+  autoEdit(p, st, { transcripts: { a: w } }); const a = p.main.filter((c) => c.media === 'a');
+  assert.ok(a.length >= 5); a.forEach((c, i) => { if (i) { near(a[i - 1].in + a[i - 1].dur, c.in); assert.notEqual(c.scale, a[i - 1].scale); assert.ok(!w.some((x) => x.s < c.in - 1e-6 && x.e > c.in + 1e-6)); } });
+  const n = p.main.length; autoEdit(p, st, { transcripts: { a: w } }); assert.equal(p.main.length, n);
+});

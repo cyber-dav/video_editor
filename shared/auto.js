@@ -1,5 +1,5 @@
 // Montaje automático según el estilo de un cliente.
-import { anchor, buildSubs, FORMATS, FILTER_DEFAULT, len, mainDur, MIN, newClip, relayout, SUB_DEFAULT, TEXT_DEFAULT, timelineWords, uid } from './model.js';
+import { anchor, buildSubs, FORMATS, FILTER_DEFAULT, len, mainDur, MIN, newClip, relayout, splitItem, SUB_DEFAULT, TEXT_DEFAULT, timelineWords, uid } from './model.js';
 
 export const STYLE_DEFAULT = {
   id: '', name: '', notes: '', format: '9:16',
@@ -105,6 +105,21 @@ export function autoEdit(p, style, { transcripts = {}, silences = {}, title = ''
     relayout(p);
   }
   if (does('look')) {
+    if (st.zoom.mode === 'alternate') { // si se habla seguido, cambia de encuadre entre dos palabras
+      const ev = Math.max(0.8, st.zoom.every);
+      for (let i = 0; i < p.main.length; i++) {
+        const c = p.main[i], ws = transcripts[c.media];
+        if (!ws?.length || len(c) < ev * 1.8) continue;
+        let best = null;
+        for (let k = 1; k < ws.length; k++) {
+          const t = c.start + ((ws[k - 1].e + ws[k].s) / 2 - c.in) / c.speed, l = t - c.start;
+          if (l < ev || len(c) - l < ev * 0.8) continue;
+          const cost = l - ev - (ws[k].s - ws[k - 1].e) * 2 - (/[.,;:!?]$/.test(ws[k - 1].t) ? 0.5 : 0);
+          if (!best || cost < best[0]) best = [cost, t];
+        }
+        if (best) splitItem(p, 'main', c.id, best[1]);
+      }
+    }
     let on = false, last = -Infinity, prev = null;
     for (const c of p.main) {
       c.filter = { ...st.filter };

@@ -80,12 +80,14 @@ async function mixAudio(p, dur, out, normalize, signal) {
   const f = [`anullsrc=r=48000:cl=stereo,atrim=0:${dur}[base]`];
   // cada archivo se abre una vez y se reparte entre sus trozos
   files.forEach((id, i) => { const n = items.filter((c) => c.media === id).length; f.push(`[${i}:a:0]aresample=48000,aformat=channel_layouts=stereo,asplit=${n}${Array.from({ length: n }, (_, k) => `[s${i}_${k}]`).join('')}`); });
+  // dos trozos seguidos del mismo archivo suenan de corrido: ahí no se funde
+  const joins = (a, b) => a && b && a.media === b.media && a.speed === b.speed && a.vol === b.vol && Math.abs(a.in + a.dur - b.in) < 1e-3;
   const cnt = {};
   items.forEach((c, i) => {
     const fi = files.indexOf(c.media), k = (cnt[fi] = (cnt[fi] ?? -1) + 1), L = Math.min(len(c), dur - c.start);
-    const fin = Math.max(0.008, c.fadeIn || 0), fout = Math.max(0.008, c.fadeOut || 0); // microfundidos: evitan chasquidos en los cortes
+    const mi = p.main.indexOf(c), fin = Math.max(mi > 0 && joins(p.main[mi - 1], c) ? 0 : 0.008, c.fadeIn || 0), fout = Math.max(mi >= 0 && joins(c, p.main[mi + 1]) ? 0 : 0.008, c.fadeOut || 0); // microfundidos: evitan chasquidos en los cortes
     f.push(`[s${fi}_${k}]${[`atrim=${c.in}:${c.in + c.dur}`, 'asetpts=PTS-STARTPTS', ...atempo(c.speed), `volume=${c.vol}`,
-      `afade=t=in:d=${fin}`, `afade=t=out:st=${Math.max(0, L - fout)}:d=${fout}`, `adelay=${Math.round(c.start * 1000)}:all=1`].join(',')}[a${i}]`);
+      ...(fin ? [`afade=t=in:d=${fin}`] : []), ...(fout ? [`afade=t=out:st=${Math.max(0, L - fout)}:d=${fout}`] : []), `adelay=${Math.round(c.start * 1000)}:all=1`].join(',')}[a${i}]`);
   });
   f.push(`[base]${items.map((_, i) => `[a${i}]`).join('')}amix=inputs=${items.length + 1}:normalize=0:duration=first,alimiter=limit=0.97:level=0[mix]`);
   const gf = path.join(os.tmpdir(), `filtro-${uidTmp()}.txt`);
