@@ -1,0 +1,24 @@
+# Editor de vídeo: guía para Claude
+
+La usuaria escribe en español y no es técnica. Interfaz, mensajes y respuestas en español llano.
+
+## Montar un vídeo para ella
+Trabaja con `node server/cli.js` (sin argumentos muestra la ayuda). Orden habitual:
+1. `nuevo "Título" clips...` y `transcribir <proyecto>` para leer lo que se dice.
+2. Lee `datos/estilos/<cliente>/estilo.json`, incluidas `notes`. `montar <proyecto> --estilo <cliente> --titulo "Gancho"`.
+3. `ver <proyecto>` genera una hoja de fotogramas: **mírala siempre** antes de dar nada por bueno.
+4. Ajusta `proyecto.json` (tomas repetidas, orden, textos) y `exportar`. Si el editor está abierto se actualiza solo.
+
+Al editar `proyecto.json` a mano: usa `loadProject`/`saveProject` de `server/lib.js` (llevan `rev`) y `relayout`/`anchor` de `shared/model.js`.
+
+## Aprender el estilo de un cliente
+`estilo "Nombre"`, luego `referencia <estilo> videos...`. Mide formato, ritmo, volumen y colores, y crea una hoja de fotogramas en `referencias/`. Mira la hoja y completa a mano `subs`, `title`, `filter`, `zoom`, `transition`, `outro` y `notes`. La detección de cortes no ve bien los saltos dentro de un mismo plano.
+
+## Código
+- `shared/`: modelo, dibujo y montaje automático. Lo usan navegador y servidor; `render.js` pinta tanto la vista previa como el MP4, así que no los separes.
+- `server/`: servidor local (solo 127.0.0.1), FFmpeg, transcripción y línea de comandos.
+- `web/`: interfaz sin compilación ni framework.
+- El clip principal es magnético (`start` se calcula). Textos, subtítulos y capas se enganchan a él con `anchor`.
+- No se usa Remotion a propósito: su licencia es de pago para empresas de más de 3 personas.
+- `datos/` tiene material de clientes y el repositorio es público: nunca lo subas.
+- Pruebas: `npm test`.

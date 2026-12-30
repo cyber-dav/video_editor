@@ -1,0 +1,6 @@
+node_modules/
+# Vídeos, proyectos, estilos y logos de clientes: NUNCA se suben a GitHub
+datos/
+.node/
+.modelos/
+*.log

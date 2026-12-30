@@ -1,0 +1,18 @@
+{
+  "name": "editor-de-video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Editor de vídeo propio, tipo CapCut, con estilos por cliente",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@napi-rs/canvas": "~0.1.100",
+    "ffmpeg-static": "^5.2.0",
+    "sherpa-onnx-node": "~1.13.8"
+  }
+}

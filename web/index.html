@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor de vídeo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff6a3d'/><path d='M12 9l11 7-11 7z' fill='%23141416'/></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="home"></div>
+<div id="editor" hidden>
+  <header id="top">
+    <button class="ico" id="bHome" title="Mis proyectos"></button>
+    <input id="pName" spellcheck="false" aria-label="Nombre del proyecto">
+    <span id="saved"></span>
+    <span class="grow"></span>
+    <button class="ico" id="bUndo" title="Deshacer (Ctrl+Z)"></button>
+    <button class="ico" id="bRedo" title="Rehacer (Ctrl+Mayús+Z)"></button>
+    <select id="fmt" title="Formato"></select>
+    <button class="pri" id="bExport">Exportar</button>
+  </header>
+  <nav id="tabs"></nav>
+  <aside id="panel"></aside>
+  <main id="stage">
+    <div id="view"><canvas id="cv"></canvas><div id="box" hidden><i></i></div><div id="gx" hidden></div><div id="gy" hidden></div></div>
+    <div id="transport">
+      <span id="time"></span>
+      <button class="ico big" id="bPlay" title="Reproducir (espacio)"></button>
+      <span class="grow" id="tEnd"></span>
+    </div>
+  </main>
+  <aside id="insp"></aside>
+  <section id="tl">
+    <div id="tools"></div>
+    <div id="scroll"><div id="heads"></div><div id="canvasT"><div id="ruler"></div><div id="rows"></div><div id="play"><b></b></div><div id="snap" hidden></div></div></div>
+  </section>
+</div>
+<div id="drop" hidden><div>Suelta aquí tus clips</div></div>
+<div id="modal" hidden></div>
+<div id="toasts" role="status"></div>
+<input type="file" id="file" hidden multiple>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
