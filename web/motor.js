@@ -19,6 +19,10 @@ export const styleUrl = (sid, dir, file) => `/estilo/${sid}/${dir}/${encodeURICo
 export const peaks = (pid, m) => fetch(mediaUrl(pid, m.peaks)).then((r) => r.json());
 export const srt = (p) => { location.href = `/api/projects/${p.id}/srt`; };
 export const saveExport = (r, pid) => api('POST', `/projects/${pid}/folder`, {});
+/** Hoja de fotogramas del montaje; con `clean` y un solo instante, la imagen sola a tamaño real. */
+export async function sheet(p, times, o = {}) { const r = await fetch(`/api/projects/${p.id}/fotogramas`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ p, times, ...o }) }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se han podido sacar los fotogramas'); return r.blob(); }
+export async function saveImage(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true; }
+export const claude = async () => null; // pedir cambios por chat solo funciona dentro de Claude
 export const status = () => '';
 export const installButton = async () => null;
 export const noteCloud = () => {};

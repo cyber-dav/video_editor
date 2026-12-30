@@ -9,7 +9,7 @@ import * as L from './lib.js';
 import * as A from './actions.js';
 import { importMedia, removeMediaFiles, silences, transcripts } from './media.js';
 import { transcribe } from './transcribe.js';
-import { exportVideo } from './export.js';
+import { contactSheet, exportVideo } from './export.js';
 import { toSrt } from '../shared/model.js';
 
 const PORT = Number(process.env.PORT || 4321);
@@ -106,6 +106,12 @@ on('POST', '/api/projects/([^/]+)/export', async (req, [id]) => {
     const r = await exportVideo(p, path.join(outDir(p), f), { size: b.size, normalize: b.normalize, signal, onProgress: (x, m) => step(m, x) });
     return { file: f, path: r.out, url: `/salida/${id}/${f}` };
   });
+});
+on('POST', '/api/projects/([^/]+)/fotogramas', async (req, [id], u, res) => {
+  const { p, times, w = 270, clean = false } = await body(req); await L.loadProject(id);
+  if (p?.id !== id || !Array.isArray(times) || !times.length || times.length > 48 || !times.every(Number.isFinite)) throw new L.HttpError(400, 'Petición no válida');
+  const b = await contactSheet(p, times, null, Math.min(2160, Math.max(80, Number(w) || 270)), clean);
+  res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }); res.end(b);
 });
 on('GET', '/api/projects/([^/]+)/srt', async (q, [id], u, res) => {
   const p = await L.loadProject(id);

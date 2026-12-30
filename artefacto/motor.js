@@ -1,10 +1,10 @@
 // Hace dentro del navegador lo que en la versión instalada hace el servidor. Mismas funciones que web/motor.js.
 import { newProject, toSrt, uid } from './shared/model.js';
 import { autoEdit, fullStyle } from './shared/auto.js';
-import { assets, desktop, downloads, estilos, getFile, getWords, hasCloud, idb, proyectos, putFile, setWords } from './almacen.js';
+import { assets, desktop, downloads, estilos, getFile, getWords, hasCloud, idb, proyectos, putFile, sample, setWords } from './almacen.js';
 import { inputOf, levels, light, LIGHT_MAX, MB, mono16, pictures, probe, silencesOf, wave } from './medios.js';
 import { lufs } from './sonido.js';
-import { exportVideo } from './exportar.js';
+import { contactSheet, exportVideo } from './exportar.js';
 import { tidy } from './voz.js';
 
 const err = (status, m) => Object.assign(new Error(m), { status });
@@ -211,6 +211,13 @@ const offer = async (filename, data) => {
   try { await d.save({ filename, data }); return true; } catch (e) { if (e.code === 'declined') return false; throw new Error(`No se ha podido guardar el archivo (${e.code || e.message}). Vuelve a intentarlo.`); }
 };
 export const saveExport = (r) => offer(r.file, r.blob);
+export const sheet = (p, times, { w, clean } = {}) => contactSheet(p, times, best, w, clean);
+export const saveImage = (blob, name) => offer(name, blob);
+/** Claude desde la propia página, con el consumo de la cuenta de quien la usa. */
+export async function claude() {
+  const s = await sample; if (!s) return null; const l = await s.limits().catch(() => null); if (!l) return null;
+  return { ask: s, json: s.json, images: !!l.images, tools: !!l.tools };
+}
 export const srt = (p) => offer(`${slug(p.name)}-subtitulos.txt`, toSrt(p));
 export const T = {
   trash: 'Deja de aparecer en la lista. Si lo necesitas otra vez, pídeselo a Claude.', trashStyle: 'Deja de aparecer en la lista. Los vídeos ya montados no cambian.',

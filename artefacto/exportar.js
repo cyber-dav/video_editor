@@ -59,16 +59,16 @@ export async function exportVideo(p, { size = 1080, normalize = true, blobOf, on
 }
 
 /** Hoja de fotogramas del montaje, para revisarlo de un vistazo. */
-export async function contactSheet(p, times, blobOf, w = 270) {
-  const k = w / p.width, h = Math.round(p.height * k), cols = Math.min(6, times.length), sheet = new OffscreenCanvas(cols * (w + 6), Math.ceil(times.length / cols) * (h + 24)), sx = sheet.getContext('2d');
+export async function contactSheet(p, times, blobOf, w = 270, clean = false) {
+  const k = w / p.width, h = Math.round(p.height * k), cols = Math.min(6, times.length), sheet = clean ? new OffscreenCanvas(w, h) : new OffscreenCanvas(cols * (w + 6), Math.ceil(times.length / cols) * (h + 24)), sx = sheet.getContext('2d');
   sx.fillStyle = '#111'; sx.fillRect(0, 0, sheet.width, sheet.height); const cv = new OffscreenCanvas(w, h), ctx = cv.getContext('2d');
   const src = await sources(p, Math.max(k, 0.5), blobOf);
   try {
     for (const [i, t] of times.entries()) {
       await src.prepare(Infinity); await src.prepare(t); // lector nuevo que empieza justo en t
       ctx.setTransform(k, 0, 0, k, 0, 0); drawFrame(ctx, p, t, src.get); const x = (i % cols) * (w + 6), y = Math.floor(i / cols) * (h + 24);
-      sx.drawImage(cv, x, y); sx.fillStyle = '#fff'; sx.font = '14px Inter'; sx.fillText(`${t.toFixed(2)} s`, x + 4, y + h + 16);
+      sx.drawImage(cv, x, y); if (clean) break; sx.fillStyle = '#fff'; sx.font = '14px Inter'; sx.fillText(`${t.toFixed(2)} s`, x + 4, y + h + 16);
     }
   } finally { src.close(); }
-  return sheet.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+  return sheet.convertToBlob({ type: 'image/jpeg', quality: clean ? 0.94 : 0.8 });
 }

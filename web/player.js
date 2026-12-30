@@ -3,6 +3,7 @@ import { S, $, view } from './core.js';
 import { mediaUrl } from './motor.js';
 import { activeMain, gainAt, len, totalDur } from '/shared/model.js';
 import { drawFrame } from '/shared/render.js';
+import { vistaPortada } from '/shared/asistente.js';
 
 const pool = new Map(), imgs = new Map();
 let ac = null, last = 0, waitFrom = 0;
@@ -107,7 +108,7 @@ function loop(now) {
   if (!need) return;
   need = false;
   ctx.setTransform(cv.width / S.p.width, 0, 0, cv.height / S.p.height, 0, 0);
-  drawFrame(ctx, S.p, S.t, source, S.playing ? null : S.sel?.id);
+  drawFrame(ctx, S.tab === 'cover' && !S.playing ? vistaPortada(S.p) : S.p, S.t, source, S.playing ? null : S.sel?.id);
 }
 requestAnimationFrame(loop);
 new ResizeObserver(fit).observe($('#view'));

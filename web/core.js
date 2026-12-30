@@ -18,6 +18,7 @@ export function h(tag, at = {}, ...kids) {
   return e;
 }
 const P = {
+  chat: 'M4 5h16v11h-8l-5 4v-4H4zM8 9h8M8 12h5', cover: 'M5 3h14v18H5zM5 16l4-4 3 3 3-4 4 5M9 8h.01',
   home: 'M3 11l9-8 9 8M5 10v10h14V10', undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 010 12', redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 000 12', play: '!M7 4l13 8-13 8z', pause: '!M6 4h4v16H6zM14 4h4v16h-4z',
   media: 'M3 5h18v14H3zM10 9l5 3-5 3z', text: 'M5 6V4h14v2M12 4v16M9 20h6', subs: 'M3 5h18v14H3zM7 15h4M13 15h4M7 11h2M11 11h6', audio: 'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z', style: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.500l-5.400 3 1.200-6L3.300 9.300l6.100-.7z',
   split: 'M12 3v18M7 7H3v10h4M17 7h4v10h-4', del: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', copy: 'M8 8h12v12H8zM4 16V4h12', left: 'M12 3v18M12 7H5v10h7M19 7v10', right: 'M12 3v18M12 7h7v10h-7M5 7v10', cutq: 'M3 12h3l2-6 3 12 3-9 2 3h5', magnet: 'M5 3v9a7 7 0 0014 0V3h-4v9a3 3 0 01-6 0V3zM5 7h4M15 7h4', img: 'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5', minus: 'M5 12h14', plus: 'M5 12h14M12 5v14', layer: 'M3 7h11v11H3zM10 7V3h11v11h-7',
@@ -53,6 +54,9 @@ export function change(fn, key) {
 }
 export const undo = () => { if (undoS.length) { redoS.push(snap()); restore(undoS.pop()); } };
 export const redo = () => { if (redoS.length) { undoS.push(snap()); restore(redoS.pop()); } };
+/** Foto del proyecto para poder volver a ella más tarde (volver también se puede deshacer). */
+export const mark = snap;
+export function backTo(s) { if (s === snap()) return; undoS.push(snap()); redoS = []; restore(s); }
 export const can = () => [undoS.length > 0, redoS.length > 0];
 export function setProject(p, keep) { if (keep && S.p) { undoS.push(snap()); redoS = []; } else { undoS = []; redoS = []; S.sel = null; S.t = 0; } S.p = relayout(p); if (S.sel && !selItem()) S.sel = null; refresh(); }
 export const selItem = () => (S.sel ? S.p?.[S.sel.kind]?.find((x) => x.id === S.sel.id) : null);

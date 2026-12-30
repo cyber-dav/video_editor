@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anchor, buildSubs, end, insertClip, mainDur, newClip, newProject, removeItem, setSubText, splitItem, timelineWords, toSrt, totalDur, trimItem, activeMain } from '../shared/model.js';
+import { aplicar, resumen, vistaPortada } from '../shared/asistente.js';
 import { autoEdit, removeSilence, speechRanges, STYLE_DEFAULT } from '../shared/auto.js';
 
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, m || `${a} ≠ ${b}`);
@@ -62,4 +63,24 @@ test('hablando seguido también cambia de encuadre, sin partir palabras ni perde
   autoEdit(p, st, { transcripts: { a: w } }); const a = p.main.filter((c) => c.media === 'a');
   assert.ok(a.length >= 5); a.forEach((c, i) => { if (i) { near(a[i - 1].in + a[i - 1].dur, c.in); assert.notEqual(c.scale, a[i - 1].scale); assert.ok(!w.some((x) => x.s < c.in - 1e-6 && x.e > c.in + 1e-6)); } });
   const n = p.main.length; autoEdit(p, st, { transcripts: { a: w } }); assert.equal(p.main.length, n);
+});
+test('chat: quitar un tramo se lleva su voz y sus subtítulos, y lo demás se junta', () => {
+  const p = proj(), w = { a: words }; buildSubs(p, timelineWords(p, w)); const t = anchor(p, { id: 'x', start: 6.1, dur: 1, text: 'x' }); p.texts.push(t);
+  const r = aplicar(p, [{ op: 'quitar_tramos', tramos: [[0, 0.9], [1.95, 3.1]] }], { words: w });
+  assert.deepEqual(r.errores, []); near(mainDur(p), 18 - 0.9 - 1.15); near(t.start, 6.1 - 2.05); assert.ok(!p.subs.some((s) => /funciona/.test(s.text))); assert.ok(p.subs.some((s) => /Hola/.test(s.text)));
+  const q = proj(); buildSubs(q, timelineWords(q, w)); aplicar(q, [{ op: 'quitar_tramos', tramos: [[1.95, 3.02]] }], { words: w }); // el subtítulo dura algo más que su última palabra
+  assert.equal(q.subs.map((s) => s.text).join(' '), 'Hola, eh Muy bien.');
+});
+test('chat: los tiempos son los de antes de la llamada, en cualquier orden', () => {
+  const p = proj(), r = aplicar(p, [{ op: 'cambiar', id: 'todos', valores: { speed: 2 } }, { op: 'quitar_tramos', tramos: [[0, 2]] }, { op: 'texto', texto: 'Hola', inicio: 4, duracion: 2 }]);
+  assert.deepEqual(r.errores, []); near(mainDur(p), 8); near(p.texts[0].start, 1);
+});
+test('chat: valores raros se ajustan o se rechazan sin romper el proyecto', () => {
+  const p = proj(), id = p.main[0].id, antes = p.main.length;
+  const r = aplicar(p, [{ op: 'cambiar', id, valores: { vol: 99, start: 5, id: 'z', filter: { saturation: 500, x: 1 }, fit: 'nada', duracion: 999 } }, { op: 'borrar', id: 'no' }, { op: 'constructor' }, null, { op: 'texto', texto: 'a', inicio: 1, estilo: { color: 'url(x)', font: 'Nada', size: 9999 } }], { fonts: ['Inter'] });
+  const c = p.main[0]; assert.equal(c.id, id); assert.equal(c.vol, 2); assert.equal(c.filter.saturation, 100); assert.ok(!('x' in c.filter)); near(c.dur, 10); assert.equal(c.fit, 'cover'); assert.equal(p.main.length, antes);
+  assert.equal(p.texts[0].size, 260); assert.equal(p.texts[0].font, 'Montserrat'); assert.equal(r.errores.length, 6); assert.match(resumen(p, { a: words }), /Hola,@1/);
+});
+test('portada: solo cambia la portada', () => {
+  const p = proj(); aplicar(p, [{ op: 'portada', segundo: 3, texto: 'Mira' }]); const v = vistaPortada(p); assert.equal(v.texts.length, 1); assert.equal(v.subsOn, false); assert.equal(p.texts.length, 0); assert.equal(p.subsOn, true);
 });

@@ -6,6 +6,9 @@ import { FONTS } from '/shared/fonts.js';
 import { fullStyle, removeSilence } from '/shared/auto.js';
 import { fit, play, redraw, resetPool, seek } from './player.js';
 import * as TL from './timeline.js';
+import { abrirChat, canAsk, chatPanel, chatShown, pedir, setup } from './asistente.js';
+import { coverPanel } from './portada.js';
+import { comparar } from './comparar.js';
 import { ANIM, LOOKS, customFonts, form, itemForm, secondControls, textControls } from './ui.js';
 
 const FMT = { '9:16': '9:16 Reels / TikTok', '4:5': '4:5 Feed', '1:1': '1:1 Cuadrado', '16:9': '16:9 YouTube' };
@@ -76,14 +79,19 @@ const autoSubs = guard(async () => {
   await listenVoice(); change((p) => { p.subsOn = true; buildSubs(p, timelineWords(p, S.words)); });
   toast(S.p.subs.length ? `${S.p.subs.length} subtítulos creados. Repásalos por si hay algún nombre mal escrito.` : 'No he encontrado voz en los clips');
 });
-const cutSilence = guard(async () => {
+async function quitarSilencios() {
   await listenVoice(); const cuts = { ...fullStyle(S.styles.find((s) => s.id === S.p.client)).cuts };
   const silences = await api('POST', `/projects/${S.p.id}/silences`, { media: voiced(), min: cuts.maxPause });
   let d; change((p) => { d = removeSilence(p, { transcripts: S.words, silences, cuts }); if (p.subs.length) buildSubs(p, timelineWords(p, S.words)); });
+  return d;
+}
+const cutSilence = guard(async () => {
+  const d = await quitarSilencios();
   toast(d > 0.05 ? `He quitado ${d.toFixed(1)} segundos de silencios y muletillas` : 'No había silencios que quitar');
 });
 
 const PANELS = {
+  chat: ['Chat', chatPanel],
   media: ['Medios', () => {
     const used = new Set(['main', 'overlays', 'audio'].flatMap((k) => S.p[k].map((c) => c.media)));
     const ms = Object.values(S.p.media).filter((m) => !m.from);
@@ -110,21 +118,27 @@ const PANELS = {
   style: ['Clientes', () => S.edit ? styleEditor() : [
     h('p.mu', { textContent: 'Cada cliente guarda su forma de editar: ritmo de cortes, subtítulos, títulos, color, logo y música.' }),
     ...S.styles.map((s) => h('div.card', {}, h('div.tt', {}, h('b', { textContent: s.name }), h('button', { textContent: 'Editar', onclick: () => { S.edit = structuredClone(s); refresh('panel'); } })),
-      h('div', { style: { marginBottom: '10px' } }, chip(s.subs, 'Así queda', 240, 60)), h('button.pri.wide', { textContent: 'Montar con este estilo', onclick: () => askMontar(s) }))),
+      h('div', { style: { marginBottom: '10px' } }, chip(s.subs, 'Así queda', 240, 60)), h('button.pri.wide', { textContent: 'Montar con este estilo', onclick: () => askMontar(s) }), s.refs.length && S.p.main.length ? h('button.wide.cmp', { textContent: 'Comparar con su referencia', onclick: () => comparar(s, s.refs.at(-1)) }) : '')),
     h('button.wide', { textContent: '+  Nuevo cliente', onclick: () => { const i = h('input.wide', { placeholder: 'Nombre del cliente', ariaLabel: 'Nombre del cliente' }); const go = guard(async () => { if (!i.value.trim()) return i.focus(); const s = await api('POST', '/styles', { name: i.value.trim(), base: { subs: S.p.subStyle, format: S.p.format } }); S.styles.push(s); S.edit = structuredClone(s); closeModal(); refresh('panel'); }); i.addEventListener('keydown', (e) => e.key === 'Enter' && go()); modal(h('h2', { textContent: 'Nuevo cliente' }), i, h('p.mu.sm', { textContent: 'Empieza con el diseño de subtítulos que tienes ahora en pantalla.' }), h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Crear', onclick: go }))); } })]],
 };
-const TABI = { media: 'media', text: 'text', subs: 'subs', audio: 'audio', style: 'style' };
+PANELS.cover = ['Portada', coverPanel];
+const TABI = { chat: 'chat', cover: 'cover', media: 'media', text: 'text', subs: 'subs', audio: 'audio', style: 'style' };
 
+async function montar(s, o) {
+  const id = S.p.id, p = await runJob(`Montando al estilo de ${s.name}`, 'POST', `/projects/${id}/montar`, { style: s.id, ...o });
+  S.words = await api('GET', `/projects/${id}/words`); setProject(p, true); fit(); seek(0); TL.zoomFit(); toast(`Montado: ${p.main.length} cortes y ${p.subs.length} subtítulos`);
+}
 function askMontar(s) {
   if (!S.p.main.length) return toast('Añade primero los clips en Medios', true);
   const t = h('input.wide', { placeholder: 'Ejemplo: 3 errores que te hacen perder ventas', ariaLabel: 'Título' });
   const t2 = h('input.wide', { placeholder: 'Segunda línea (opcional)', ariaLabel: 'Segunda línea del título', style: { marginTop: '8px' } }), ct = h('input.wide', { value: s.cta.text, placeholder: 'Ejemplo: Comenta INFO y te ayudo', ariaLabel: 'Llamada final' });
+  const nota = h('textarea', { rows: 3, placeholder: 'Ejemplo: que dure 30 segundos y los subtítulos más grandes', ariaLabel: 'Instrucciones para este vídeo' });
   const parts = [['cuts', 'Quitar silencios y ajustar el ritmo'], ['look', 'Encuadres, color y transiciones'], ['subs', 'Subtítulos'], ['extras', 'Título, logo, música y cierre'], ['format', `Formato ${s.format}`]].map(([k, l]) => { const c = h('input', { type: 'checkbox', checked: true, value: k }); return [c, h('label.chk', {}, c, l)]; });
-  modal(h('h2', { textContent: `Montar al estilo de ${s.name}` }), h('h3', { textContent: 'Título de los primeros segundos (opcional)' }), t, t2, h('h3', { textContent: 'Llamada final (opcional)' }), ct, h('h3', { textContent: 'Qué aplico' }), parts.map((x) => x[1]), h('p.mu.sm', { textContent: 'Si no te convence, Deshacer lo deja como estaba.' }),
+  modal(h('h2', { textContent: `Montar al estilo de ${s.name}` }), h('h3', { textContent: 'Título de los primeros segundos (opcional)' }), t, t2, h('h3', { textContent: 'Llamada final (opcional)' }), ct, ...(canAsk() ? [h('h3', { textContent: '¿Algo distinto en este vídeo? (opcional)' }), nota] : []), h('h3', { textContent: 'Qué aplico' }), parts.map((x) => x[1]), h('p.mu.sm', { textContent: 'Si no te convence, Deshacer lo deja como estaba.' }),
     h('div.row2', {}, h('button', { textContent: 'Cancelar', onclick: closeModal }), h('button.pri', { textContent: 'Montar', onclick: guard(async () => {
-      const only = parts.filter(([c]) => c.checked).map(([c]) => c.value), id = S.p.id;
-      const p = await runJob(`Montando al estilo de ${s.name}`, 'POST', `/projects/${id}/montar`, { style: s.id, title: t.value.trim(), title2: t2.value.trim(), cta: ct.value.trim(), only });
-      S.words = await api('GET', `/projects/${id}/words`); setProject(p, true); fit(); seek(0); TL.zoomFit(); toast(`Montado: ${p.main.length} cortes y ${p.subs.length} subtítulos`);
+      const only = parts.filter(([c]) => c.checked).map(([c]) => c.value), extra = nota.value.trim();
+      await montar(s, { title: t.value.trim(), title2: t2.value.trim(), cta: ct.value.trim(), only });
+      if (extra) { abrirChat(); pedir(`El vídeo se acaba de montar con el estilo de ${s.name}. Para este vídeo quiero además: ${extra}`); }
     }) })));
 }
 let stT = null;
@@ -139,7 +153,7 @@ function styleEditor() {
   const cur = selItem();
   return [h('button', { textContent: '‹  Clientes', onclick: guard(async () => { await saveStyle(true); S.edit = null; refresh('panel'); }) }), h('h3', { textContent: 'Cliente' }), F.text('Nombre', 'name'),
     h('textarea', { rows: 3, value: s.notes, placeholder: 'Notas: tono, qué le gusta, qué evitar…', ariaLabel: 'Notas', oninput: (e) => { S.edit.notes = e.target.value; saveStyle(); } }),
-    h('h3', { textContent: 'Vídeos de referencia' }), ...s.refs.map((r) => h('div.card', {}, h('b', { textContent: r.name }), h('p.mu.sm', { textContent: `${r.format} · ${r.dur} s · un corte cada ${r.shot} s aprox.` }), h('div', {}, r.colors.map((c) => h('i.sw', { style: { background: c }, title: c }))), h('button.sm', { textContent: 'Ver fotogramas', onclick: () => modal(h('h2', { textContent: r.name }), h('img', { src: M.styleUrl(s.id, 'referencias', r.sheet), alt: 'Fotogramas del vídeo', style: { maxWidth: '100%', maxHeight: '65vh' } }), h('div.row2', {}, h('button', { textContent: 'Cerrar', onclick: closeModal }))) }))), h('div.row2', {}, up('ref', 'video/*,.mov', 'Añadir vídeos terminados')),
+    h('h3', { textContent: 'Vídeos de referencia' }), ...s.refs.map((r) => h('div.card', {}, h('b', { textContent: r.name }), h('p.mu.sm', { textContent: `${r.format} · ${r.dur} s · un corte cada ${r.shot} s aprox.` }), h('div', {}, r.colors.map((c) => h('i.sw', { style: { background: c }, title: c }))), S.p.main.length ? h('button.sm', { textContent: 'Comparar', style: { marginRight: '6px' }, onclick: () => comparar(s, r) }) : '', h('button.sm', { textContent: 'Ver fotogramas', onclick: () => modal(h('h2', { textContent: r.name }), h('img', { src: M.styleUrl(s.id, 'referencias', r.sheet), alt: 'Fotogramas del vídeo', style: { maxWidth: '100%', maxHeight: '65vh' } }), h('div.row2', {}, h('button', { textContent: 'Cerrar', onclick: closeModal }))) }))), h('div.row2', {}, up('ref', 'video/*,.mov', 'Añadir vídeos terminados')),
     h('h3', { textContent: 'Copiar del proyecto abierto' }), h('div.stack', {}, h('button.wide', { textContent: 'Usar estos subtítulos', onclick: () => { S.edit.subs = { ...S.p.subStyle }; saveStyle(); refresh('panel'); toast('Subtítulos guardados en el estilo'); } }),
       h('button.wide', { textContent: 'Usar el texto seleccionado como título', disabled: S.sel?.kind !== 'texts' || !cur, onclick: () => { const { id, start, dur, text, text2, anchor: a, hidden, auto, ...st } = selItem(); S.edit.title = st; S.edit.titleDur = +dur.toFixed(1); saveStyle(); toast('Título guardado en el estilo'); } }),
       h('button.wide', { textContent: 'Usar el color del clip seleccionado', disabled: S.sel?.kind !== 'main' || !cur, onclick: () => { S.edit.filter = { ...selItem().filter }; saveStyle(); refresh('panel'); toast('Color guardado en el estilo'); } })),
@@ -161,9 +175,10 @@ function addText(over = {}) {
 let panelKey = '';
 view((w) => {
   if (!S.p) return;
-  $('#tabs').replaceChildren(...Object.entries(PANELS).map(([k, [n]]) => h(`button${S.tab === k ? '.on' : ''}`, { onclick: () => { S.tab = k; if (innerWidth <= 980) S.sel = null; refresh(); } }, icon(TABI[k]), n)));
+  $('#tabs').replaceChildren(...Object.entries(PANELS).filter(([k]) => k !== 'chat' || canAsk()).map(([k, [n]]) => h(`button${S.tab === k ? '.on' : ''}`, { onclick: () => { S.tab = k; if (k === 'cover' && S.p.cover) { play(false); seek(S.p.cover.t); } redraw(); if (innerWidth <= 980) S.sel = null; refresh(); } }, icon(TABI[k]), n)));
   const el = $('#panel');
   if (w === 'soft' || (w === 'sel' && S.tab !== 'style')) return; // no se pierde el foco al escribir
+  if (S.tab === 'chat' && (!canAsk() || chatShown())) { if (!canAsk()) { S.tab = 'media'; refresh('panel'); } return; }
   const key = `${S.tab}${S.edit?.id || ''}`, y = key === panelKey ? el.scrollTop : 0; panelKey = key;
   el.replaceChildren(h('h2', { textContent: PANELS[S.tab][0] }), ...PANELS[S.tab][1]().filter(Boolean)); el.scrollTop = y; marks();
 });
@@ -227,6 +242,7 @@ function box() {
   Object.assign(b.style, { left: `${S.vx + (r.cx - r.w / 2) * k}px`, top: `${S.vy + (r.cy - r.h / 2) * k}px`, width: `${r.w * k}px`, height: `${r.h * k}px`, transform: `rotate(${o || 0}deg)` });
 }
 function hit(x, y) {
+  if (S.tab === 'cover') return null;
   const ins = (r) => r && Math.abs(x - r.cx) < r.w / 2 && Math.abs(y - r.cy) < r.h / 2;
   for (const k of ['texts', 'subs', 'overlays']) { if (k === 'subs' && !S.p.subsOn) continue; for (const i of [...S.p[k]].reverse()) if (on(i) && ins(rect(k, i))) return [k, i]; }
   const c = clipAt(S.p, S.t); return c ? ['main', c] : null;
@@ -294,6 +310,7 @@ listen((id) => (id === 'medios' ? refresh('panel') : reload(id)), (d) => {
 });
 
 fonts();
+setup({ listenVoice, cutSilence: quitarSilencios, montar, saveStyle: async (s) => { await api('PUT', `/styles/${s.id}`, s); S.styles = S.styles.map((x) => (x.id === s.id ? s : x)); if (S.edit?.id === s.id) S.edit = structuredClone(s); refresh('panel'); } });
 const first = decodeURIComponent(location.hash.slice(1));
 guard(async () => { if (first) { try { return await open(first); } catch { /* ya no existe */ } } await home(); })();
 window.__S = S;

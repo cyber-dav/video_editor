@@ -174,11 +174,11 @@ export async function exportVideo(p, out, { size = 1080, normalize = true, onPro
   }
 }
 
-/** Fotogramas sueltos en una hoja, para revisar el montaje de un vistazo. */
-export async function contactSheet(p, times, out, w = 270) {
+/** Fotogramas sueltos en una hoja, para revisar el montaje de un vistazo. Sin `out` devuelve un JPG; `clean`: solo la imagen. */
+export async function contactSheet(p, times, out, w = 270, clean = false) {
   loadFonts();
   const k = w / p.width, h = Math.round(p.height * k), cols = Math.min(6, times.length);
-  const sheet = createCanvas(cols * (w + 6), Math.ceil(times.length / cols) * (h + 24));
+  const sheet = clean ? createCanvas(w, h) : createCanvas(cols * (w + 6), Math.ceil(times.length / cols) * (h + 24));
   const sx = sheet.getContext('2d');
   sx.fillStyle = '#111'; sx.fillRect(0, 0, sheet.width, sheet.height);
   const cv = createCanvas(w, h), ctx = cv.getContext('2d');
@@ -191,7 +191,9 @@ export async function contactSheet(p, times, out, w = 270) {
     src.close();
     const x = (i % cols) * (w + 6), y = Math.floor(i / cols) * (h + 24);
     sx.drawImage(cv, x, y);
+    if (clean) break;
     sx.fillStyle = '#fff'; sx.font = '14px "Inter"'; sx.fillText(`${t.toFixed(2)} s`, x + 4, y + h + 16);
   }
+  if (!out) return sheet.encode('jpeg', 92);
   await fsp.writeFile(out, await sheet.encode('png'));
 }

@@ -15,7 +15,7 @@ export async function putFile(name, blob) { try { await idb.put('archivos', name
 export const getFile = async (name) => memory.get(name) || (await idb.get('archivos', name).catch(() => null)) || null;
 
 const use = async (n) => { try { return (await self.claude?.use(n)) ?? null; } catch { return null; } };
-export const assets = use('assets'), downloads = use('downloads'), desktop = use('desktop');
+export const assets = use('assets'), downloads = use('downloads'), desktop = use('desktop'), sample = use('sample');
 const cloud = use('db');
 export const hasCloud = async () => !!(await cloud);
 
